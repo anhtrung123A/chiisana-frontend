@@ -2,77 +2,87 @@ import { useEffect, useState } from "react";
 import { useDispatch } from "react-redux";
 import { setUser } from "../userSlice";
 import type { AppDispatch } from "../store";
+import { useNavigate } from "react-router-dom";
+import { Loader2, CheckCircle, XCircle } from "lucide-react";
 
 const API_URL = "http://localhost:3000/api/v1/auth/line";
 
 export default function LineCallback() {
   const dispatch = useDispatch<AppDispatch>();
+  const navigate = useNavigate();
+
   const [loading, setLoading] = useState(true);
-  const [message, setMessage] = useState("Connecting to LINE...");
+  const [status, setStatus] = useState<"loading" | "success" | "error">("loading");
+  const [message, setMessage] = useState("Logging in with LINE...");
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const code = params.get("code");
 
     if (!code) {
-      setLoading(false);
+      setStatus("error");
       setMessage("Missing LINE authorization code.");
+      setLoading(false);
       return;
     }
 
     (async () => {
       try {
-        setMessage("Verifying LINE login...");
-
         const res = await fetch(API_URL, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            code,
-            remember_me: true,
-          }),
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code, remember_me: true }),
           credentials: "include",
         });
 
         if (!res.ok) {
-          const errorText = await res.text();
-          setMessage(`Login failed: ${errorText}`);
-          setLoading(false);
+          setStatus("error");
+          setMessage(`Login failed: ${res.statusText}`);
           return;
         }
 
         const data = await res.json();
-        const token = res.headers.get("Authorization");
-
-        if (data.user && token) {
-          dispatch(setUser({ ...data.user, token }));
-          setMessage("Welcome back, " + data.user.full_name + "!");
-          setTimeout(() => {
-            window.location.href = "/account";
-          }, 1500);
+        if (data.user) {
+          const token = res.headers.get("Authorization");
+          dispatch(setUser({ ...data.user, token: token || "" }));
+          setStatus("success");
+          setMessage("Login successful! Redirecting...");
+          setTimeout(() => navigate("/account"), 1500);
         } else {
-          setMessage("Unexpected response from server.");
+          setStatus("error");
+          setMessage("No user found in response.");
         }
       } catch (err) {
-        console.error("LINE login error:", err);
-        setMessage("Something went wrong. Please try again later.");
+        console.error(err);
+        setStatus("error");
+        setMessage("Something went wrong during login.");
       } finally {
         setLoading(false);
       }
     })();
-  }, [dispatch]);
+  }, [dispatch, navigate]);
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-[60vh] text-center">
-      {loading ? (
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-12 h-12 border-4 border-blue-300 border-t-blue-600 rounded-full animate-spin"></div>
-          <p className="text-gray-700 text-sm">{message}</p>
-        </div>
-      ) : (
-        <p className="text-gray-700 text-base">{message}</p>
+    <div className="flex flex-col items-center justify-center h-[60vh] text-center space-y-3">
+      {status === "loading" && (
+        <>
+          <Loader2 className="w-10 h-10 text-yellow-500 animate-spin" />
+          <p className="text-gray-700 font-medium">{message}</p>
+        </>
+      )}
+
+      {status === "success" && (
+        <>
+          <CheckCircle className="w-10 h-10 text-green-500" />
+          <p className="text-green-600 font-medium">{message}</p>
+        </>
+      )}
+
+      {status === "error" && (
+        <>
+          <XCircle className="w-10 h-10 text-red-500" />
+          <p className="text-red-600 font-medium">{message}</p>
+        </>
       )}
     </div>
   );

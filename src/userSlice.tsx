@@ -6,6 +6,7 @@ interface User {
   full_name: string;
   email: string;
   token: string;
+  line_user_id: string
 }
 
 interface UserState {
