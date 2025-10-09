@@ -28,6 +28,9 @@ export default function AddressCardList() {
   const [editingAddress, setEditingAddress] = useState<Address | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // ✅ New state for delete confirmation modal
+  const [deleteAddressId, setDeleteAddressId] = useState<number | null>(null);
+
   const sortedAddresses = useMemo(
     () =>
       [...addresses].sort(
@@ -40,21 +43,14 @@ export default function AddressCardList() {
   // ✅ Refresh token logic
   const refreshAccessToken = async (): Promise<string | null> => {
     try {
-      const res = await fetch(REFRESH_URL, {
-        method: "POST",
-        credentials: "include",
-      });
-
+      const res = await fetch(REFRESH_URL, { method: "POST", credentials: "include" });
       if (!res.ok) throw new Error("Unable to refresh token");
-
       const data = await res.json();
-
       if (data?.token && user) {
         const updatedUser = { ...user, token: data.token };
         dispatch(setUser(updatedUser));
         return data.token;
       }
-
       throw new Error("Invalid refresh response");
     } catch (err: any) {
       toast.error("Session expired. Please log in again.");
@@ -63,32 +59,25 @@ export default function AddressCardList() {
     }
   };
 
-  // ✅ Fetch address list with retry
+  // ✅ Fetch addresses
   const fetchAddresses = async (token: string) => {
     try {
       setLoading(true);
       setError(null);
-
       const res = await fetch(API_URL, {
         method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: token,
-        },
+        headers: { "Content-Type": "application/json", Authorization: token },
         credentials: "include",
       });
-
       if (res.status === 401) {
         const newToken = await refreshAccessToken();
         if (!newToken) return;
         return await fetchAddresses(newToken);
       }
-
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
         throw new Error(errData.message || "Failed to load addresses");
       }
-
       const data = await res.json();
       setAddresses(data.data || []);
     } catch (err: any) {
@@ -99,32 +88,25 @@ export default function AddressCardList() {
     }
   };
 
-  // ✅ Handle update
+  // ✅ Update address
   const handleUpdate = async (address: Address) => {
     if (!user?.token) return;
     setIsSubmitting(true);
-
     try {
       const res = await fetch(`${API_URL}/${address.id}`, {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: user.token,
-        },
+        headers: { "Content-Type": "application/json", Authorization: user.token },
         body: JSON.stringify(address),
       });
-
       if (res.status === 401) {
         const newToken = await refreshAccessToken();
         if (!newToken) return;
         return await handleUpdate(address);
       }
-
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
         throw new Error(errData.message || "Failed to update address");
       }
-
       toast.success("Address updated successfully!");
       setEditingAddress(null);
       await fetchAddresses(user.token);
@@ -134,45 +116,38 @@ export default function AddressCardList() {
       setIsSubmitting(false);
     }
   };
-  // ✅ Handle delete
+
+  // ✅ Delete address
   const handleDelete = async (addressId: number) => {
     if (!user?.token) return;
     setIsSubmitting(true);
-
     try {
       const res = await fetch(`${API_URL}/${addressId}`, {
         method: "DELETE",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: user.token,
-        },
+        headers: { "Content-Type": "application/json", Authorization: user.token },
       });
-
       if (res.status === 401) {
         const newToken = await refreshAccessToken();
         if (!newToken) return;
         return await handleDelete(addressId);
       }
-
-      if (!res.ok) {
+      if (!res.ok || res) {
         const errData = await res.json().catch(() => ({}));
         throw new Error(errData.message || "Failed to delete address");
       }
-
       toast.success("Address deleted successfully!");
-      // Refresh the address list
       await fetchAddresses(user.token);
     } catch (err: any) {
       toast.error(err.message || "Delete failed");
     } finally {
       setIsSubmitting(false);
+      setDeleteAddressId(null); // close modal
     }
   };
 
   useEffect(() => {
-    if (user?.token) {
-      fetchAddresses(user.token);
-    } else {
+    if (user?.token) fetchAddresses(user.token);
+    else {
       setLoading(false);
       setError("You must log in to view your addresses");
     }
@@ -186,32 +161,22 @@ export default function AddressCardList() {
     );
 
   if (error)
-    return (
-      <div className="text-center text-red-500 py-10 text-sm">{error}</div>
-    );
+    return <div className="text-center text-red-500 py-10 text-sm">{error}</div>;
 
   if (sortedAddresses.length === 0)
-    return (
-      <div className="text-center text-gray-500 py-10">
-        No addresses found. Add one to continue.
-      </div>
-    );
+    return <div className="text-center text-gray-500 py-10">No addresses found. Add one to continue.</div>;
 
   return (
     <div className="max-w-2xl mx-auto bg-white/90 p-6 transition-all duration-300">
       {sortedAddresses.map((address) => (
         <div key={address.id} className="py-4 border-b">
           {address.is_default_address && (
-            <span className="inline-block text-xs bg-gray-200 text-gray-700 rounded-full px-2 py-1 mb-2">
-              Default
-            </span>
+            <span className="inline-block text-xs bg-gray-200 text-gray-700 rounded-full px-2 py-1 mb-2">Default</span>
           )}
 
           <div className="text-sm text-gray-800">
             <p className="font-medium">{address.recipient_name}</p>
-            <p>
-              {address.location_detail}, {address.city}
-            </p>
+            <p>{address.location_detail}, {address.city}</p>
             <p>{address.province}</p>
             <p>{address.country}</p>
           </div>
@@ -224,7 +189,7 @@ export default function AddressCardList() {
               Edit
             </button>
             <button
-              onClick={() => handleDelete(address.id)}
+              onClick={() => setDeleteAddressId(address.id)}
               className="border border-red-400 text-red-500 rounded-full px-4 py-1 text-sm hover:bg-red-50"
             >
               Delete
@@ -243,90 +208,51 @@ export default function AddressCardList() {
               <div className="grid grid-cols-2 gap-3">
                 <input
                   value={editingAddress.recipient_name}
-                  onChange={(e) =>
-                    setEditingAddress({
-                      ...editingAddress,
-                      recipient_name: e.target.value,
-                    })
-                  }
+                  onChange={(e) => setEditingAddress({ ...editingAddress, recipient_name: e.target.value })}
                   placeholder="Recipient name"
                   className="border p-2 rounded text-sm"
                 />
                 <input
                   value={editingAddress.phone_number}
-                  onChange={(e) =>
-                    setEditingAddress({
-                      ...editingAddress,
-                      phone_number: e.target.value,
-                    })
-                  }
+                  onChange={(e) => setEditingAddress({ ...editingAddress, phone_number: e.target.value })}
                   placeholder="Phone number"
                   className="border p-2 rounded text-sm"
                 />
                 <input
                   value={editingAddress.city}
-                  onChange={(e) =>
-                    setEditingAddress({
-                      ...editingAddress,
-                      city: e.target.value,
-                    })
-                  }
+                  onChange={(e) => setEditingAddress({ ...editingAddress, city: e.target.value })}
                   placeholder="City"
                   className="border p-2 rounded text-sm"
                 />
                 <input
                   value={editingAddress.province}
-                  onChange={(e) =>
-                    setEditingAddress({
-                      ...editingAddress,
-                      province: e.target.value,
-                    })
-                  }
+                  onChange={(e) => setEditingAddress({ ...editingAddress, province: e.target.value })}
                   placeholder="Province"
                   className="border p-2 rounded text-sm"
                 />
                 <input
                   value={editingAddress.country}
-                  onChange={(e) =>
-                    setEditingAddress({
-                      ...editingAddress,
-                      country: e.target.value,
-                    })
-                  }
+                  onChange={(e) => setEditingAddress({ ...editingAddress, country: e.target.value })}
                   placeholder="Country"
                   className="border p-2 rounded text-sm"
                 />
                 <input
                   value={editingAddress.location_detail}
-                  onChange={(e) =>
-                    setEditingAddress({
-                      ...editingAddress,
-                      location_detail: e.target.value,
-                    })
-                  }
+                  onChange={(e) => setEditingAddress({ ...editingAddress, location_detail: e.target.value })}
                   placeholder="Location detail"
                   className="border p-2 rounded text-sm"
                 />
               </div>
 
-              {/* ✅ Set as default address checkbox */}
               <div className="flex items-center mt-3">
                 <input
                   type="checkbox"
                   id={`default-${address.id}`}
                   checked={editingAddress.is_default_address}
-                  onChange={(e) =>
-                    setEditingAddress({
-                      ...editingAddress,
-                      is_default_address: e.target.checked,
-                    })
-                  }
+                  onChange={(e) => setEditingAddress({ ...editingAddress, is_default_address: e.target.checked })}
                   className="mr-2"
                 />
-                <label
-                  htmlFor={`default-${address.id}`}
-                  className="text-sm text-gray-700"
-                >
+                <label htmlFor={`default-${address.id}`} className="text-sm text-gray-700">
                   Set as default address
                 </label>
               </div>
@@ -351,6 +277,36 @@ export default function AddressCardList() {
           )}
         </div>
       ))}
+
+      {/* ✅ Delete Confirmation Modal */}
+      {deleteAddressId !== null && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-96 text-center shadow-lg">
+            <h3 className="text-lg font-semibold mb-4">Confirm Deletion</h3>
+            <p className="text-sm text-gray-700 mb-6">
+              Are you sure you want to delete this address? This action cannot be undone.
+            </p>
+            <div className="flex justify-center gap-4">
+              <button
+                onClick={async () => {
+                  if (deleteAddressId !== null) {
+                    await handleDelete(deleteAddressId);
+                  }
+                }}
+                className="bg-red-500 text-white px-4 py-2 rounded hover:bg-red-600"
+              >
+                Delete
+              </button>
+              <button
+                onClick={() => setDeleteAddressId(null)}
+                className="border border-gray-300 px-4 py-2 rounded hover:bg-gray-100"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

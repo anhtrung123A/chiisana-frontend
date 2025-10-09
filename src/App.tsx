@@ -6,6 +6,8 @@ import Home from "./pages/Home";
 import Account from "./pages/Account";
 import { Toaster } from "react-hot-toast";
 import AccountAddress from "./pages/AccountAddress";
+import RegisterPage from "./pages/RegisterPage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
 
 export default function App() {
   return (
@@ -15,6 +17,8 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/account" element={<Account />} />
         <Route path="/account/address" element={<AccountAddress />} />
+        <Route path="/account/register" element={<RegisterPage />} />
+        <Route path="/account/recover" element={<ResetPasswordPage />} />
         <Route path="/line/callback" element={<LineCallback />} />
       </Routes>
       <Toaster position="top-center" reverseOrder={false} />

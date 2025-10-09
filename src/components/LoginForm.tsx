@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import { useDispatch } from "react-redux";
 import { setUser } from "../userSlice";
 import type { AppDispatch } from "../store";
@@ -9,6 +9,7 @@ export default function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const LINE_CHANNEL_ID = "2008247162";
   const REDIRECT_URI = "http://localhost:5173/line/callback";
@@ -20,6 +21,12 @@ export default function LoginForm() {
 
   const handleLogin = async () => {
     setError("");
+    if (!email || !password) {
+      setError("Email and password are required");
+      return;
+    }
+
+    setIsSubmitting(true);
 
     try {
       const res = await fetch("http://localhost:3000/api/v1/users/sign_in", {
@@ -57,9 +64,18 @@ export default function LoginForm() {
       }
     } catch (err: any) {
       setError(err.message || "Something went wrong");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
+  useEffect(()=>{
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") { 
+        handleLogin()
+      }
+    })
+  })
   return (
     <div className="bg-white border border-gray-200 shadow-lg rounded-lg w-[420px] p-8">
       <h2 className="text-[28px] spacing-[1px] text-[#292929] text-center mb-6">
@@ -75,7 +91,7 @@ export default function LoginForm() {
           fill="white"
           xmlns="http://www.w3.org/2000/svg"
         >
-          <rect width="280" height="44" rx="8.063" fill="#06C755"></rect>
+          <rect width="280" height="44" rx="8" fill="#06C755"></rect>
           <text
             x="140"
             y="28"
@@ -109,22 +125,24 @@ export default function LoginForm() {
 
       {error && <p className="text-red-500 text-sm mb-3">{error}</p>}
 
-      <a href="#" className="text-[14px] text-[#292929D9] underline mb-6 block">
+      <a href="/account/recover" className="text-[14px] text-[#292929D9] underline mb-6 block">
         Forgot your password?
       </a>
 
       <div className="w-full flex justify-center mb-6">
         <button
           onClick={handleLogin}
-          className="bg-[#2f9ae0] text-white py-2 rounded-[30px] px-[35px] hover:opacity-90 transition"
+          disabled={isSubmitting}
+          className="bg-[#2f9ae0] text-white py-2 rounded-[30px] px-[35px] hover:opacity-90 transition disabled:opacity-50"
         >
-          Sign in
+          {isSubmitting ? "Signing in..." : "Sign in"}
         </button>
       </div>
 
       <hr />
+
       <div className="text-center mt-6">
-        <button className="border border-blue-400 text-blue-600 px-5 py-2 rounded-full hover:bg-blue-50">
+        <button onClick={()=>{window.location.href = "/account/register"}} className="border border-blue-400 text-blue-600 px-5 py-2 rounded-full hover:bg-blue-50">
           Create account
         </button>
       </div>
